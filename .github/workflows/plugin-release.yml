@@ -19,6 +19,16 @@ on:
         type: string
         required: false
         default: "v"
+      npm_build:
+        description: "Install npm dependencies and build runtime assets before release. Requires .distignore."
+        type: boolean
+        required: false
+        default: false
+      node_version:
+        description: "Node.js version used when npm_build is enabled."
+        type: string
+        required: false
+        default: "22"
 
 permissions:
   contents: write
@@ -30,6 +40,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Set up Node.js
+        if: inputs.npm_build
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Build npm runtime assets
+        if: inputs.npm_build
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f .distignore ]; then
+            echo "::error::npm_build requires .distignore to exclude development files and include compiled runtime assets."
+            exit 1
+          fi
+          npm ci
+          npm run build
 
       - name: Extract release notes from README
         id: extract_notes

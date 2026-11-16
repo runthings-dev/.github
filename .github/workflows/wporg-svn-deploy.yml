@@ -11,6 +11,16 @@ on:
         description: 'Plugin slug (defaults to repo name)'
         type: string
         required: false
+      npm_build:
+        description: "Install npm dependencies and build runtime assets before release. Requires .distignore."
+        type: boolean
+        required: false
+        default: false
+      node_version:
+        description: "Node.js version used when npm_build is enabled."
+        type: string
+        required: false
+        default: "22"
     secrets:
       WPORG_USERNAME:
         required: true
@@ -24,6 +34,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Node.js
+        if: inputs.npm_build
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Build npm runtime assets
+        if: inputs.npm_build
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f .distignore ]; then
+            echo "::error::npm_build requires .distignore to exclude development files and include compiled runtime assets."
+            exit 1
+          fi
+          npm ci
+          npm run build
 
       - name: Resolve plugin slug
         shell: bash
