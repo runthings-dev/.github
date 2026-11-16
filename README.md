@@ -5,14 +5,14 @@
 | Input | Default | Purpose |
 | --- | --- | --- |
 | `npm_build` | `false` | Run `npm ci` and `npm run build` after checkout, before packaging or deployment. |
-| `node_version` | `"22"` | Node.js version passed to `actions/setup-node` when building. |
+| `node_version` | `"26"` | Node.js version passed to `actions/setup-node` when building. |
 
 Add these to the reusable-workflow job's `with` block in **both** callers:
 
 ```yaml
 with:
   npm_build: true
-  node_version: "22"
+  node_version: "26"
 ```
 
 Keep any existing inputs, such as the WordPress.org caller's `ref`. The checked-out tag/ref must contain `package.json` with a `build` script and a committed `package-lock.json` that is in sync with it. Installation or compilation failure stops the job before release or deployment. Callers that omit `npm_build` skip Node setup and npm entirely.

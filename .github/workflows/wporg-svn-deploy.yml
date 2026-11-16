@@ -20,7 +20,7 @@ on:
         description: "Node.js version used when npm_build is enabled."
         type: string
         required: false
-        default: "22"
+        default: "26"
     secrets:
       WPORG_USERNAME:
         required: true
