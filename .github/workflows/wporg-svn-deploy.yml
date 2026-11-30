@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: 'Tag or ref to deploy (e.g. v1.2.3)'
+        description: 'Release tag to deploy (e.g. v1.2.3 or refs/tags/v1.2.3)'
         type: string
         required: false
       plugin_slug:
@@ -31,9 +31,39 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      - name: Resolve release tag
+        id: release
+        shell: bash
+        env:
+          RELEASE_REF: ${{ inputs.ref || github.ref }}
+        run: |
+          set -euo pipefail
+          case "$RELEASE_REF" in
+            refs/tags/*) tag_ref="$RELEASE_REF" ;;
+            refs/*) tag_ref='' ;;
+            *) tag_ref="refs/tags/$RELEASE_REF" ;;
+          esac
+
+          tag_name=${tag_ref#refs/tags/}
+          version=${tag_name#v}
+          if [[ -z "$version" ]] || ! git check-ref-format "$tag_ref"; then
+            echo "::error::WP.org deployment requires a release tag such as v1.2.3. Received '$RELEASE_REF'."
+            exit 1
+          fi
+
+          printf 'ref=%s\nversion=%s\n' "$tag_ref" "$version" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
+        id: checkout
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ steps.release.outputs.ref }}
+
+      - name: Explain manual tag checkout failure
+        if: ${{ failure() && steps.checkout.outcome == 'failure' && github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        env:
+          TAG_REF: ${{ steps.release.outputs.ref }}
+        run: echo "::error::Could not check out '$TAG_REF'. Manual WP.org deployments require an existing release tag."
 
       - name: Set up Node.js
         if: inputs.npm_build
@@ -85,3 +115,4 @@ jobs:
           SVN_USERNAME: ${{ secrets.WPORG_USERNAME }}
           SVN_PASSWORD: ${{ secrets.WPORG_PASSWORD }}
           SLUG: ${{ env.SLUG }}
+          VERSION: ${{ steps.release.outputs.version }}
