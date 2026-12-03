@@ -21,6 +21,11 @@ on:
         type: string
         required: false
         default: "26"
+      composer_build:
+        description: "Install Composer runtime dependencies before deployment. Requires .distignore."
+        type: boolean
+        required: false
+        default: false
     secrets:
       WPORG_USERNAME:
         required: true
@@ -64,6 +69,17 @@ jobs:
         env:
           TAG_REF: ${{ steps.release.outputs.ref }}
         run: echo "::error::Could not check out '$TAG_REF'. Manual WP.org deployments require an existing release tag."
+
+      - name: Install Composer runtime dependencies
+        if: inputs.composer_build
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f .distignore ]; then
+            echo "::error::composer_build requires .distignore to package generated Composer dependencies from the working tree."
+            exit 1
+          fi
+          composer install --no-dev --prefer-dist --no-interaction
 
       - name: Set up Node.js
         if: inputs.npm_build
